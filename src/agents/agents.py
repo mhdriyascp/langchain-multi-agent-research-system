@@ -5,16 +5,42 @@ from langchain.agents import create_agent
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_ollama import ChatOllama
+from langchain_openai import ChatOpenAI
 
 from src.tools.tools import scrap_url, web_search
 
 load_dotenv()
 
-# Initialize the Google Generative AI model
-llm = ChatGoogleGenerativeAI(
-    model="gemini-3.5-flash",
-    temperature=0
-)
+def build_llm():
+    """Build the first configured chat model."""
+
+    ollama_model = os.getenv("OLLAMA_MODEL")
+    if ollama_model:
+        return ChatOllama(
+            model=ollama_model,
+            temperature=0,
+        )
+
+    if os.getenv("GOOGLE_API_KEY"):
+        return ChatGoogleGenerativeAI(
+            model="gemini-3.6-flash",
+            temperature=0,
+        )
+
+    if os.getenv("OPENAI_API_KEY"):
+        return ChatOpenAI(
+            model=os.getenv("OPENAI_MODEL") or "gpt-6-luna",
+            temperature=0,
+        )
+
+    raise RuntimeError(
+        "No LLM is configured. Set GOOGLE_API_KEY for Gemini, "
+        "OPENAI_API_KEY for OpenAI, or OLLAMA_MODEL for a local Ollama fallback."
+    )
+
+
+llm = build_llm()
 
 # Search Agent: This agent is designed to perform web searches using the web_search tool. It can be used to find recent and reliable information on a given topic, returning titles, URLs, and snippets of the top search results.
 def build_search_agent():
