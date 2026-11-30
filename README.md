@@ -8,23 +8,54 @@ The system runs four stages in sequence:
 
 1. **Search agent** — Uses Tavily to find up to five relevant sources and returns their titles, URLs, and snippets.
 2. **Reader agent** — Chooses a useful URL from the search results and calls the scraper to extract its main text.
-3. **Writer chain** — Gives the collected search and article content to Gemini and produces a structured report with an introduction, key findings, conclusion, and sources.
+3. **Writer chain** — Gives the collected search and article content to the selected language model and produces a structured report with an introduction, key findings, conclusion, and sources.
 4. **Critic chain** — Reviews the draft, assigns a score, and lists strengths and improvements.
 
-```text
-Research topic
-     |
-     v
-Search agent --Tavily--> Search results
-     |
-     v
-Reader agent --HTTP + extraction--> Article content
-     |
-     v
-Writer chain --Gemini--> Research report
-     |
-     v
-Critic chain --Gemini--> Quality feedback
+```mermaid
+flowchart LR
+    User([Research topic]) --> Entry
+
+    subgraph Entry[Entry points]
+        CLI[Terminal<br/>main.py]
+        UI[Streamlit UI<br/>app.py]
+    end
+
+    Entry --> Pipeline
+
+    subgraph Pipeline[Sequential research pipeline]
+        Search[1. Search agent]
+        Reader[2. Reader agent]
+        Writer[3. Writer chain]
+        Critic[4. Critic chain]
+
+        Search -->|search_results| Reader
+        Reader -->|scraped_content| Writer
+        Writer -->|report| Critic
+    end
+
+    Search <-->|web_search| Tavily[Tavily Search API]
+    Reader <-->|scrap_url| Scraper[Web extraction<br/>Trafilatura → Readability → Beautiful Soup]
+
+    subgraph Models[Language model selection]
+        Selector{build_llm}
+        Ollama[Ollama<br/>OLLAMA_MODEL]
+        Gemini[Google Gemini<br/>GOOGLE_API_KEY]
+        OpenAI[OpenAI<br/>OPENAI_API_KEY]
+
+        Selector -->|first priority| Ollama
+        Selector -->|second priority| Gemini
+        Selector -->|third priority| OpenAI
+    end
+
+    Models -. powers .-> Search
+    Models -. powers .-> Reader
+    Models -. powers .-> Writer
+    Models -. powers .-> Critic
+
+    Critic --> Result[(Pipeline state)]
+    Result --> Report[Research report]
+    Result --> Feedback[Critic feedback]
+    Result --> Evidence[Search results and scraped content]
 ```
 
 This is a sequential multi-agent workflow: each stage adds a value to a shared state dictionary before the next stage runs. It does not execute agents concurrently.
